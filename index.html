@@ -1,0 +1,128 @@
+import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+
+let scene, camera, renderer;
+let avatar, clothes;
+
+init();
+animate();
+
+function init() {
+  const container = document.getElementById("canvas-container");
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x222222);
+
+  camera = new THREE.PerspectiveCamera(
+    45,
+    container.clientWidth / container.clientHeight,
+    0.1,
+    1000
+  );
+  camera.position.set(0, 1.5, 4);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  container.appendChild(renderer.domElement);
+
+  const light = new THREE.HemisphereLight(0xffffff, 0x444444, 1.5);
+  scene.add(light);
+
+  createAvatar();
+}
+
+function createAvatar() {
+  avatar = new THREE.Group();
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.5, 32, 32),
+    new THREE.MeshStandardMaterial({ color: 0xffd1a4 })
+  );
+  head.position.y = 1.8;
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2, 1.8, 0.6),
+    new THREE.MeshStandardMaterial({ color: 0x4444ff })
+  );
+  body.position.y = 0.8;
+
+  avatar.add(head);
+  avatar.add(body);
+
+  clothes = body;
+
+  scene.add(avatar);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (avatar) avatar.rotation.y += 0.005;
+  renderer.render(scene, camera);
+}
+
+/* ---------------- AI STYLE SYSTEM ---------------- */
+
+const trendDB = {
+  2026: {
+    female: {
+      popular: ["oversized", "layered"],
+      colors: {
+        minimal: 0xffffff,
+        street: 0x111111,
+        formal: 0x222244
+      }
+    },
+    male: {
+      popular: ["wide-fit", "clean"],
+      colors: {
+        minimal: 0xcccccc,
+        street: 0x000000,
+        formal: 0x1a1a3d
+      }
+    }
+  }
+};
+
+window.runAI = function () {
+  const gender = document.getElementById("gender").value;
+  const bodyType = document.getElementById("bodyType").value;
+  const dailyStyle = document.getElementById("dailyStyle").value;
+
+  const userProfile = { gender, bodyType, dailyStyle };
+
+  const result = analyzeStyle(userProfile);
+
+  applyClothes(result.color);
+  document.getElementById("resultText").innerText = result.message;
+};
+
+function analyzeStyle(user) {
+  const trend = trendDB[2026][user.gender];
+
+  let score = 0;
+
+  if (user.bodyType === "slim") score += 20;
+  if (user.dailyStyle === "minimal") score += 15;
+  if (trend.popular.includes("oversized")) score += 20;
+
+  let color = trend.colors[user.dailyStyle];
+
+  let message = `
+트렌드 적합도: ${score}점
+추천 스타일: ${user.dailyStyle.toUpperCase()}
+추천 컬러 적용 완료
+  `;
+
+  return { score, color, message };
+}
+
+function applyClothes(color) {
+  avatar.remove(clothes);
+
+  clothes = new THREE.Mesh(
+    new THREE.BoxGeometry(1.25, 1.9, 0.65),
+    new THREE.MeshStandardMaterial({ color })
+  );
+
+  clothes.position.y = 0.8;
+  avatar.add(clothes);
+}
